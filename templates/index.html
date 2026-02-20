@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Calendar of Dawn</title>
+<!-- I actually want to blow my brains out this code is bullshit -->
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Trajan+Pro&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f0ece3;
+    --surface: #ffffff;
+    --border: #d8d2c7;
+    --text: #1a1a1a;
+    --muted: #362041;
+    --accent: #1e1e1e;
+    --cell-w: 120px;
+    --cell-h: 26px;
+    --time-col: 64px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Trajan Pro', serif;
+    min-height: 100vh;
+    padding: 28px 24px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  h1 {
+    font-family: 'Papyrus', fantasy;
+    font-weight: 800;
+    font-size: 1.85rem;
+    letter-spacing: -0.5px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-width: 320px;
+  }
+
+  .header-sep { width: 1px; height: 24px; background: var(--border); flex-shrink: 0; }
+
+  .header-user { display: flex; align-items: center; gap: 8px; }
+
+  input[type="text"] {
+    font-family: 'Trajan Pro', serif;
+    font-size: 0.8rem;
+    font-weight: 400;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 7px 10px;
+    outline: none;
+    color: var(--text);
+    width: 150px;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+
+  .btn {
+    font-family: 'Trajan Pro', serif;
+    font-size: 0.73rem;
+    letter-spacing: 0.04em;
+    padding: 7px 14px;
+    border: 1px solid var(--border);
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.15s;
+  }
+  .btn:hover { opacity: 0.78; }
+  .btn.sec { background: var(--surface); color: var(--text); }
+  .btn.danger { background: var(--surface); color: #c0392b; border-color: #e0aaaa; }
+  .btn.sm { padding: 5px 10px; font-size: 0.8rem; }
+
+  .user-badge {
+    font-size: 0.72rem;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    display: none;
+  }
+  .user-badge b { color: var(--text); font-weight: 500; }
+
+  .live-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+  .live-dot .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #4caf50;
+    animation: pulse 2s infinite;
+  }
+  .live-dot .dot.stale { background: #ccc; animation: none; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .header-controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .header-controls label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+  select {
+    font-family: 'Trajan Pro', serif;
+    font-size: 0.73rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 6px 8px;
+    outline: none;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .panels {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+  }
+
+  .sidebar {
+    width: 200px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .card-header {
+    font-family: 'Papyrus', fantasy;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 14px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+
+  .user-list { display: flex; flex-direction: column; gap: 3px; }
+
+  .user-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.73rem;
+    padding: 5px 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.1s, border-color 0.1s;
+  }
+  .user-chip:hover { background: var(--bg); }
+  .user-chip.active { border-color: var(--accent); background: #f7f4ee; }
+  .user-chip .uname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal-tag {
+    font-size: .7rem;
+    background: var(--accent);
+    color: #fff;
+    padding: 1px 4px;
+    flex-shrink: 0;
+  }
+
+  .no-users { font-size: 0.8rem; color: var(--muted); }
+
+  .cal-status-text { font-size: 0.75rem; color: var(--muted); line-height: 1.5; }
+  .cal-status-text.ok { color: #2a7a2a; }
+
+  .legend-row { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+  .swatch { width: 13px; height: 13px; border: 1px solid var(--border); flex-shrink: 0; }
+  .swatch.mine   { background: #1e1e1e; border-color: #1e1e1e; }
+  .swatch.others { background: #a0a0a0; border-color: #999; }
+  .swatch.busy   {
+    background: #ddd8ce;
+    background-image: repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(0,0,0,0.1) 3px, rgba(0,0,0,0.1) 6px);
+  }
+
+  .grid-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: auto;
+    flex: 1;
+    min-width: 0;
+    max-width: 70%;
+    max-height: calc(100vh - 120px);
+  }
+
+  table {
+    border-collapse: collapse;
+    user-select: none;
+    table-layout: fixed;
+    width: 100%;
+    min-width: calc(var(--time-col) + 7 * var(--cell-w));
+  }
+
+  thead th {
+    font-family: 'Papyrus', fantasy;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #555;
+    padding: 10px 0 8px;
+    text-align: center;
+    border-bottom: 2px solid var(--border);
+    width: var(--cell-w);
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 5;
+    line-height: 1.3;
+  }
+
+  thead th .th-date {
+    display: block;
+    font-family: 'Trajan Pro', serif;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #888;
+    margin-top: 5px;
+    text-transform: none;
+  }
+
+  thead th.th-time {
+    width: var(--time-col);
+    text-align: right;
+    padding-right: 10px;
+    position: sticky;
+    top: 0; left: 0;
+    z-index: 10;
+    background: var(--surface);
+  }
+
+  tbody td {
+    width: var(--cell-w);
+    height: var(--cell-h);
+    border: 1px solid #eae5dc;
+    cursor: pointer;
+    position: relative;
+    vertical-align: middle;
+  }
+
+  tbody td[data-filled="1"] {
+    border-color: transparent;
+  }
+
+  tbody td.td-time {
+    width: var(--time-col);
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-align: right;
+    padding-right: 8px;
+    border: none;
+    border-right: 2px solid var(--border);
+    cursor: default;
+    white-space: nowrap;
+    background: var(--surface) !important;
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    vertical-align: middle;
+  }
+
+  td.s-busy   {
+    background-color: #ddd8ce;
+    background-image: repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(0,0,0,0.08) 4px, rgba(0,0,0,0.08) 8px);
+    cursor: not-allowed;
+  }
+
+  td:not(.td-time):not(.s-busy):hover {
+    outline: 2px solid #2d7a2d;
+    outline-offset: -2px;
+    z-index: 2;
+  }
+
+  td .cnt {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.52rem;
+    color: rgba(255,255,255,0.85);
+    pointer-events: none;
+    font-weight: 500;
+  }
+  td.s-busy .cnt { color: rgba(0,0,0,0.3); }
+
+  tr.row-hour td { border-top: 1px solid #d4cfc4; }
+  tr.row-half td { border-top: 1px dashed #e8e3da; }
+  tr.row-quarter td { border-top: 1px dotted #edeae4; }
+
+  .rankings-panel {
+    width: 300px;
+    flex-shrink: 0;
+  }
+
+  #rank-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  #rank-title {
+    font-family: 'Papyrus', fantasy;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 14px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #rank-content {
+    padding: 12px 14px;
+  }
+
+  .rank-list { display: flex; flex-direction: column; gap: 6px; }
+
+  .rank-item {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    transition: background 0.1s;
+  }
+  .rank-item:hover { background: #faf8f4; }
+
+  .rank-num {
+    font-family: 'Papyrus', fantasy;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--muted);
+    margin-bottom: 3px;
+    letter-spacing: 0.05em;
+  }
+  .rank-day  { font-family: 'Papyrus', fantasy; font-weight: 800; font-size: 0.85rem; margin-bottom: 1px; }
+  .rank-time { font-size: 0.8rem; color: var(--muted); }
+  .rank-meta { font-size: 0.8rem; color: #362041; margin-top: 2px; }
+  .rank-bar-wrap { height: 3px; background: var(--bg); margin-top: 7px; }
+  .rank-bar  { height: 100%; background: var(--accent); }
+
+  .no-rankings { font-size: 0.8rem; color: var(--muted); line-height: 1.6; }
+
+  .btn.active-toggle { background: #2d7a2d; color: #fff; border-color: #2d7a2d; }
+
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 28px; width: 420px; max-width: 95vw;
+  }
+  .modal h2 { font-family: 'Papyrus', fantasy; font-weight: 800; font-size: 1.05rem; margin-bottom: 14px; }
+  .modal p  { font-size: 0.75rem; color: var(--muted); line-height: 1.6; margin-bottom: 10px; }
+  .step {
+    font-size: 0.72rem; padding: 9px 12px;
+    background: var(--bg); border-left: 3px solid var(--accent);
+    margin-bottom: 6px; line-height: 1.5;
+  }
+  .step strong { display: block; margin-bottom: 2px; color: var(--text); }
+  .modal-footer { display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end; }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: var(--accent); color: #fff;
+    font-size: 0.75rem; padding: 10px 20px;
+    opacity: 0; transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none; z-index: 200;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<script src="static/template.js"></script>
+<body>
+
+<header>
+  <h1>The Calendar of Dawn</h1>
+  <div class="header-sep"></div>
+  <div class="header-user">
+    <input type="text" id="username-input" placeholder="Your name…" autocomplete="off" />
+    <button class="btn sec" id="login-btn">Enter</button>
+    <div class="user-badge" id="user-badge">Editing as <b id="badge-name"></b></div>
+    <button class="btn danger sm" id="clear-btn" style="display:none">Clear Mine</button>
+    <span class="live-dot" id="live-dot">
+      <span class="dot" id="dot-indicator"></span>live
+    </span>
+    <span class="live-dot" id="tz-display" style="margin-left:2px;color:var(--muted);font-size:0.65rem"></span>
+  </div>
+  <div class="header-controls">
+    <label>Start</label><select id="sel-start"></select>
+    <label>End</label><select id="sel-end"></select>
+    <label>Step</label>
+    <select id="sel-interval">
+      <option value="15">15 min</option>
+      <option value="30" selected>30 min</option>
+      <option value="60">1 hr</option>
+    </select>
+  </div>
+</header>
+
+<div class="panels">
+
+  <aside class="sidebar">
+    <div class="card">
+      <div class="card-header">Participants</div>
+      <div class="card-body">
+        <div class="user-list" id="user-list"><div class="no-users">No users yet.</div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:2px">
+      <div class="card-header">Your Calendar</div>
+      <div class="card-body" id="cal-section">
+        <div class="cal-status-text">Log in to link a calendar.</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:2px">
+      <div class="card-header">Others' Votes</div>
+      <div class="card-body">
+        <div class="cal-status-text" id="others-hint" style="margin-bottom:6px">Enter your times first, then toggle to see overlap.</div>
+        <button class="btn sec sm" id="toggle-others-btn" disabled>Show Others</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:2px">
+      <div class="card-header">Legend</div>
+      <div class="card-body">
+        <div class="legend-row"><div class="swatch" style="background:#4caf50;border-color:#3d8b3d"></div><span>You're free</span></div>
+        <div class="legend-row"><div class="swatch" style="background:#a8d5a2;border-color:#7db87d"></div><span>1 person</span></div>
+        <div class="legend-row"><div class="swatch" style="background:#2e7d32;border-color:#1b5e20"></div><span>Many people</span></div>
+        <div class="legend-row"><div class="swatch busy"></div><span>Busy (calendar)</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="grid-panel">
+    <table id="sched-table"></table>
+  </div>
+
+  <aside class="rankings-panel">
+    <div id="rank-panel">
+      <div id="rank-title">When2Meet</div>
+      <div id="rank-content">
+        <div id="rankings-list" class="rank-list">
+          <div class="no-rankings">Mark availability to see top windows.</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<div class="overlay" id="ics-modal">
+  <div class="modal">
+    <h2>Link Your Calendar</h2>
+    <p>Export your calendar as an <strong>.ics file</strong> then upload it. Your busy times will be grayed out on the grid.</p>
+    <div class="step"><strong>Apple Calendar</strong>File → Export → Export… → save the .ics file</div>
+    <div class="step"><strong>Google Calendar</strong>Settings → Import &amp; Export → Export → unzip the downloaded folder → upload the .ics file inside</div>
+    <div class="step"><strong>Outlook</strong>File → Open &amp; Export → Import/Export → Export to iCalendar (.ics)</div>
+    <div class="modal-footer">
+      <button class="btn sec" id="modal-cancel">Cancel</button>
+      <label class="btn" style="cursor:pointer">
+        Choose .ics File
+        <input type="file" accept=".ics" id="ics-file-input" style="display:none" />
+      </label>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+let S = {
+  currentUser: null,
+  startHour: 6,
+  endHour: 24,
+  interval: 30,
+  allUsers: {},
+  showOthers: false,
+  // UTC offset in minutes for THIS browser (e.g. UTC-5 = -300, UTC+9 = +540)
+  // Negative because JS getTimezoneOffset() returns positive for west of UTC
+  utcOffsetMins: -new Date().getTimezoneOffset(),
+};
+
+let isDragging = false;
+let dragMode   = null;
+let userIsDragging = false;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  return r.json();
+}
+
+function deserializeUsers(raw) {
+  const out = {};
+  for (const [n, u] of Object.entries(raw)) {
+    out[n] = {
+      slots:          new Set(u.slots || []),
+      busy_slots:     new Set(u.busy_slots || []),
+      calendar_linked: u.calendar_linked || false,
+      calendar_type:   u.calendar_type || null,
+    };
+  }
+  return out;
+}
+
+async function loadAll() {
+  const raw = await api('/api/users');
+  S.allUsers = deserializeUsers(raw);
+}
+
+async function saveSlots() {
+  if (!S.currentUser) return;
+  await api(`/api/user/${enc(S.currentUser)}/slots`, {
+    method: 'POST',
+    body: JSON.stringify({ slots: [...S.allUsers[S.currentUser].slots] })
+  });
+}
+
+const enc = encodeURIComponent;
+
+// ── Timezone helpers ──────────────────────────────────────────────────────────
+// All slots are stored as UTC day+time keys. Each client converts to/from local.
+//
+// UTC key format: "Mon:14:30" means Monday 14:30 UTC
+// Local display:  a UTC-5 user sees that as Monday 9:30 AM
+
+const DAY_ORDER = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+// Convert a local (day, h, m) → UTC slot key string
+function localToUtcKey(day, h, m) {
+  const dayIdx = DAY_ORDER.indexOf(day);
+  let totalMins = dayIdx * 24 * 60 + h * 60 + m;
+  // Subtract local offset to get UTC (offset is +ve for east, -ve for west)
+  totalMins -= S.utcOffsetMins;
+  // Wrap within the week (0 .. 7*24*60)
+  const weekMins = 7 * 24 * 60;
+  totalMins = ((totalMins % weekMins) + weekMins) % weekMins;
+  const utcDay   = DAY_ORDER[Math.floor(totalMins / (24 * 60))];
+  const rem      = totalMins % (24 * 60);
+  const utcH     = Math.floor(rem / 60);
+  const utcM     = rem % 60;
+  return `${utcDay}:${utcH}:${utcM === 0 ? '00' : utcM}`;
+}
+
+// Convert a UTC slot key → local (day, h, m)
+function utcKeyToLocal(key) {
+  const [day, hStr, mStr] = key.split(':');
+  const dayIdx = DAY_ORDER.indexOf(day);
+  let totalMins = dayIdx * 24 * 60 + parseInt(hStr) * 60 + parseInt(mStr);
+  totalMins += S.utcOffsetMins;
+  const weekMins = 7 * 24 * 60;
+  totalMins = ((totalMins % weekMins) + weekMins) % weekMins;
+  const localDay = DAY_ORDER[Math.floor(totalMins / (24 * 60))];
+  const rem      = totalMins % (24 * 60);
+  const localH   = Math.floor(rem / 60);
+  const localM   = rem % 60;
+  return { day: localDay, h: localH, m: localM };
+}
+
+// Format UTC offset for display e.g. "UTC-5" or "UTC+5:30"
+function fmtOffset(mins) {
+  const sign = mins >= 0 ? '+' : '-';
+  const abs  = Math.abs(mins);
+  const h    = Math.floor(abs / 60);
+  const m    = abs % 60;
+  return m === 0 ? `UTC${sign}${h}` : `UTC${sign}${h}:${String(m).padStart(2,'0')}`;
+}
+// ─────────────────────────────────────────────────────────────────────────────
+
+let pollFailures = 0;
+
+async function poll() {
+  if (userIsDragging) return;
+  try {
+    const raw = await api('/api/users');
+    const fresh = deserializeUsers(raw);
+
+    if (S.currentUser && S.allUsers[S.currentUser]) {
+      fresh[S.currentUser] = fresh[S.currentUser] || S.allUsers[S.currentUser];
+      fresh[S.currentUser].slots = S.allUsers[S.currentUser].slots;
+    }
+
+    S.allUsers = fresh;
+    rebuildGrid();
+    renderUserList();
+    updateRankings();
+
+    pollFailures = 0;
+    document.getElementById('dot-indicator').classList.remove('stale');
+  } catch {
+    pollFailures++;
+    if (pollFailures >= 3) {
+      document.getElementById('dot-indicator').classList.add('stale');
+    }
+  }
+}
+
+setInterval(poll, 3000);
+
+function hlabel(h) {
+  const hh = h % 24;
+  if (hh === 0) return '12 AM';
+  if (hh < 12)  return `${hh} AM`;
+  if (hh === 12) return '12 PM';
+  return `${hh - 12} PM`;
+}
+
+function fmtTime(h, m) {
+  const hh = h % 24;
+  const mm = String(m).padStart(2, '0');
+  if (hh === 0)  return `12:${mm} AM`;
+  if (hh < 12)   return `${hh}:${mm} AM`;
+  if (hh === 12) return `12:${mm} PM`;
+  return `${hh - 12}:${mm} PM`;
+}
+
+function fmtDur(mins) {
+  if (mins < 60) return `${mins}m`;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+function initSelects() {
+  const ss = document.getElementById('sel-start');
+  const es = document.getElementById('sel-end');
+  for (let h = 0; h <= 24; h++) {
+    const l = hlabel(h);
+    ss.innerHTML += `<option value="${h}" ${h === 6  ? 'selected' : ''}>${l}</option>`;
+    es.innerHTML += `<option value="${h}" ${h === 24 ? 'selected' : ''}>${l}</option>`;
+  }
+  ss.addEventListener('change', () => { S.startHour = +ss.value; rebuildGrid(); updateRankings(); });
+  es.addEventListener('change', () => { S.endHour   = +es.value; rebuildGrid(); updateRankings(); });
+  document.getElementById('sel-interval').addEventListener('change', e => {
+    S.interval = +e.target.value; rebuildGrid(); updateRankings();
+  });
+}
+
+// skey: given LOCAL day/h/m from the grid, return UTC storage key
+function skey(day, h, m) {
+  return localToUtcKey(day, h % 24, m);
+}
+
+// Given a UTC key, return the local grid coordinates {day, h, m} or null
+// if the local time falls outside the current view window
+function utcKeyToGridCoords(key) {
+  const { day, h, m } = utcKeyToLocal(key);
+  return { day, h, m };
+}
+
+
+function slotColor(isMine, visibleOthers, allUsers, currentUser) {
+  const totalUsers = Object.keys(allUsers).length || 1;
+  const total = (isMine ? 1 : 0) + visibleOthers;
+  if (total === 0) return '';
+
+
+  const greens = [
+    '#c8e6c9',
+    '#a5d6a7',
+    '#81c784',
+    '#66bb6a',
+    '#4caf50',
+    '#43a047',
+    '#388e3c',
+    '#2e7d32',
+  ];
+
+  if (!S.showOthers && isMine) return greens[0];
+
+  const idx = Math.min(total - 1, greens.length - 1);
+  return greens[idx];
+}
+
+function getWeekDates() {
+
+  const today = new Date();
+  const dow = today.getDay();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((dow + 6) % 7));
+  const map = {};
+  const abbrs = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    map[abbrs[i]] = `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+  return map;
+}
+
+
+function rebuildGrid() {
+  const weekDates = getWeekDates();
+  const table = document.getElementById('sched-table');
+  table.innerHTML = '';
+  const { startHour, endHour, interval, currentUser, allUsers } = S;
+  const mySlots = currentUser && allUsers[currentUser] ? allUsers[currentUser].slots     : new Set();
+  const myBusy  = currentUser && allUsers[currentUser] ? allUsers[currentUser].busy_slots : new Set();
+  const maxH    = Math.min(endHour, 24);
+
+  const thead = table.createTHead();
+  const hr    = thead.insertRow();
+  const thT   = document.createElement('th');
+  thT.className = 'th-time';
+  hr.appendChild(thT);
+  for (const d of DAYS) {
+    const th = document.createElement('th');
+    th.innerHTML = `${d}<span class="th-date">${weekDates[d]}</span>`;
+    hr.appendChild(th);
+  }
+
+  const cellH = interval === 60 ? 48 : interval === 15 ? 20 : 26;
+  document.documentElement.style.setProperty('--cell-h', cellH + 'px');
+
+  const tbody = table.createTBody();
+  for (let h = startHour; h <= maxH; h++) {
+    for (let m = 0; m < 60; m += interval) {
+      if (h === maxH && m > 0) break;
+      if (h > maxH) break;
+      const tr = tbody.insertRow();
+      if (interval === 60) {
+        tr.className = 'row-hour';
+      } else if (interval === 30) {
+        tr.className = m === 0 ? 'row-hour' : 'row-half';
+      } else {
+        // 15 min
+        if (m === 0)  tr.className = 'row-hour';
+        else if (m === 30) tr.className = 'row-half';
+        else tr.className = 'row-quarter';
+      }
+
+      const timeTd = tr.insertCell();
+      timeTd.className = 'td-time';
+      if (m === 0) timeTd.textContent = hlabel(h);
+
+      for (const day of DAYS) {
+        const k  = skey(day, h, m);
+        const td = tr.insertCell();
+
+        const isMine = mySlots.has(k);
+        const isBusy = myBusy.has(k);
+
+        let othersCount = 0;
+        for (const [uname, ud] of Object.entries(allUsers)) {
+          if (uname !== currentUser && ud.slots.has(k)) othersCount++;
+        }
+
+        if (isBusy) {
+          td.classList.add('s-busy');
+        } else {
+          const visibleOthers = S.showOthers ? othersCount : 0;
+          const color = slotColor(isMine, visibleOthers, allUsers, currentUser);
+          if (color) {
+            td.style.background = color;
+            td.dataset.filled = '1';
+          }
+        }
+
+        td.dataset.k    = k;
+        td.dataset.mine = isMine ? '1' : '0';
+        td.dataset.busy = isBusy ? '1' : '0';
+
+        td.addEventListener('mousedown', e => {
+          if (!S.currentUser) { toast('Enter your name first'); return; }
+          if (td.dataset.busy === '1') { toast('You have an event here'); return; }
+          e.preventDefault();
+          isDragging = true;
+          userIsDragging = true;
+          const liveMine = S.allUsers[S.currentUser]?.slots.has(k) ?? false;
+          dragMode = liveMine ? 'remove' : 'add';
+          toggleCell(k, td);
+        });
+
+        td.addEventListener('mouseenter', () => {
+          if (!isDragging || !S.currentUser || td.dataset.busy === '1') return;
+          toggleCell(k, td);
+        });
+      }
+    }
+  }
+}
+
+document.addEventListener('mouseup', async () => {
+  if (isDragging) {
+    isDragging = false;
+    dragMode   = null;
+    userIsDragging = false;
+    updateRankings();
+    saveSlots();
+  }
+});
+
+function toggleCell(k, td) {
+  if (!S.currentUser) return;
+  if (!S.allUsers[S.currentUser]) {
+    S.allUsers[S.currentUser] = {
+      slots: new Set(), busy_slots: new Set(),
+      calendar_linked: false, calendar_type: null
+    };
+  }
+  const mySlots = S.allUsers[S.currentUser].slots;
+  const wasMine = mySlots.has(k);
+
+  if (dragMode === 'add'    &&  wasMine) return;
+  if (dragMode === 'remove' && !wasMine) return;
+
+  if (dragMode === 'add') mySlots.add(k);
+  else mySlots.delete(k);
+
+  const isMine = mySlots.has(k);
+  td.dataset.mine = isMine ? '1' : '0';
+
+  let othersCount = 0;
+  for (const [uname, ud] of Object.entries(S.allUsers)) {
+    if (uname !== S.currentUser && ud.slots.has(k)) othersCount++;
+  }
+
+  const visibleOthers = S.showOthers ? othersCount : 0;
+  const color = slotColor(isMine, visibleOthers, S.allUsers, S.currentUser);
+  td.style.background = color;
+  td.dataset.filled = color ? '1' : '0';
+  td.classList.remove('s-mine', 's-others', 's-both');
+}
+
+function computeRankings() {
+  const DAY_IDX = { Mon:0, Tue:1, Wed:2, Thu:3, Fri:4, Sat:5, Sun:6 };
+
+  const counts = {};
+  for (const [, ud] of Object.entries(S.allUsers)) {
+    for (const k of ud.slots) {
+      if (!ud.busy_slots.has(k)) counts[k] = (counts[k] || 0) + 1;
+    }
+  }
+
+  if (!Object.keys(counts).length) return null;
+
+  const totalUsers = Object.keys(S.allUsers).length;
+
+  function parseKey(k) {
+    const [day, h, m] = k.split(':');
+    return { day, h: parseInt(h), m: parseInt(m) };
+  }
+
+  const sorted = Object.keys(counts).sort((a, b) => {
+    const pa = parseKey(a), pb = parseKey(b);
+    if (DAY_IDX[pa.day] !== DAY_IDX[pb.day]) return DAY_IDX[pa.day] - DAY_IDX[pb.day];
+    return (pa.h * 60 + pa.m) - (pb.h * 60 + pb.m);
+  });
+
+  const windows = [];
+  let cur = null;
+
+  for (const k of sorted) {
+    const { day, h, m } = parseKey(k);
+    const cnt = counts[k];
+    const slotStart = h * 60 + m;
+
+    const contiguous = cur && cur.day === day && slotStart === cur.endMinutes;
+    const sameCount  = cur && cur.people === cnt;
+
+    if (contiguous && sameCount) {
+      cur.endMinutes = slotStart + S.interval;
+    } else {
+      if (cur) windows.push(cur);
+      cur = { day, startH: h, startM: m, endMinutes: slotStart + S.interval, people: cnt };
+    }
+  }
+  if (cur) windows.push(cur);
+
+  windows.forEach(w => {
+    w.durationMins = w.endMinutes - (w.startH * 60 + w.startM);
+  });
+
+  windows.sort((a, b) => {
+    if (b.people !== a.people) return b.people - a.people;
+    return b.durationMins - a.durationMins;
+  });
+
+  return { windows: windows.slice(0, 8), totalUsers };
+}
+
+function updateRankings() {
+  const container = document.getElementById('rankings-list');
+  const result = computeRankings();
+
+  if (!result || !result.windows.length) {
+    container.innerHTML = '<div class="no-rankings">Mark availability to see top windows.</div>';
+    return;
+  }
+
+  const { windows, totalUsers } = result;
+  const maxPeople = windows[0].people || 1;
+  container.innerHTML = '';
+
+  windows.forEach((w, i) => {
+    const endH   = Math.floor(w.endMinutes / 60);
+    const endM   = w.endMinutes % 60;
+    const barPct = Math.round((w.people / maxPeople) * 100);
+
+    // Convert UTC window start/end to local time for display
+    const startLocal = utcKeyToLocal(`${w.day}:${w.startH}:${w.startM === 0 ? '00' : w.startM}`);
+    const endUtcKey  = `${DAY_ORDER[(DAY_ORDER.indexOf(w.day) + Math.floor(endH/24)) % 7]}:${endH % 24}:${endM === 0 ? '00' : endM}`;
+    const endLocal   = utcKeyToLocal(endUtcKey);
+
+    const div = document.createElement('div');
+    div.className = 'rank-item';
+    div.innerHTML = `
+      <div class="rank-num">#${i + 1}</div>
+      <div class="rank-day">${startLocal.day}</div>
+      <div class="rank-time">${fmtTime(startLocal.h, startLocal.m)} – ${fmtTime(endLocal.h, endLocal.m)}</div>
+      <div class="rank-meta">${fmtDur(w.durationMins)} &nbsp;·&nbsp; ${w.people}/${totalUsers} people</div>
+      <div class="rank-bar-wrap"><div class="rank-bar" style="width:${barPct}%"></div></div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function renderUserList() {
+  const c = document.getElementById('user-list');
+  const names = Object.keys(S.allUsers);
+  if (!names.length) { c.innerHTML = '<div class="no-users">No users yet.</div>'; return; }
+  c.innerHTML = '';
+  for (const n of names) {
+    const chip = document.createElement('div');
+    chip.className = 'user-chip' + (n === S.currentUser ? ' active' : '');
+    const ct = S.allUsers[n]?.calendar_type;
+    chip.innerHTML = `
+      <span class="uname">${n}</span>
+      ${ct ? `<span class="cal-tag">📅</span>` : ''}
+    `;
+    chip.onclick = () => {
+      document.getElementById('username-input').value = n;
+      loginUser(n);
+    };
+    c.appendChild(chip);
+  }
+}
+
+async function loginUser(name) {
+  name = name.trim();
+  if (!name) return;
+
+  if (!S.allUsers[name]) {
+    try {
+      const u = await api(`/api/user/${enc(name)}`);
+      S.allUsers[name] = {
+        slots:          new Set(u.slots || []),
+        busy_slots:     new Set(u.busy_slots || []),
+        calendar_linked: u.calendar_linked || false,
+        calendar_type:   u.calendar_type || null,
+      };
+    } catch {
+      S.allUsers[name] = {
+        slots: new Set(), busy_slots: new Set(),
+        calendar_linked: false, calendar_type: null
+      };
+    }
+  }
+
+  S.currentUser = name;
+  S.showOthers = false;
+  document.getElementById('badge-name').textContent = name;
+  document.getElementById('user-badge').style.display = 'inline-block';
+  document.getElementById('clear-btn').style.display  = 'inline-block';
+
+  const toggleBtn = document.getElementById('toggle-others-btn');
+  toggleBtn.disabled = false;
+  toggleBtn.textContent = 'Show Others';
+  toggleBtn.classList.remove('active-toggle');
+  document.getElementById('others-hint').textContent = 'Mark your times, then reveal everyone\'s overlap.';
+
+  renderUserList();
+  renderCalSection();
+  rebuildGrid();
+  updateRankings();
+  toast(`Logged in as ${name} · ${fmtOffset(S.utcOffsetMins)}`);
+}
+
+function renderCalSection() {
+  const sec = document.getElementById('cal-section');
+  if (!S.currentUser) {
+    sec.innerHTML = '<div class="cal-status-text">Log in to link a calendar.</div>';
+    return;
+  }
+  const ud = S.allUsers[S.currentUser] || {};
+  if (ud.calendar_linked) {
+    sec.innerHTML = `
+      <div class="cal-status-text ok">✓ ICS calendar linked</div>
+      <button class="btn sec sm" id="re-ics">Update ICS</button>
+      <button class="btn danger sm" id="unlink-cal">Unlink</button>
+    `;
+    document.getElementById('re-ics').onclick    = openICSModal;
+    document.getElementById('unlink-cal').onclick = unlinkCal;
+  } else {
+    sec.innerHTML = `
+      <div class="cal-status-text">No calendar linked.</div>
+      <button class="btn sec sm" id="ics-btn">Upload ICS File</button>
+    `;
+    document.getElementById('ics-btn').onclick = openICSModal;
+  }
+}
+
+function openICSModal() {
+  document.getElementById('ics-modal').classList.add('open');
+}
+
+async function unlinkCal() {
+  if (!S.currentUser) return;
+  await api(`/api/user/${enc(S.currentUser)}/unlink-calendar`, { method: 'POST' });
+  Object.assign(S.allUsers[S.currentUser], {
+    busy_slots: new Set(), calendar_linked: false, calendar_type: null
+  });
+  renderCalSection(); renderUserList(); rebuildGrid(); updateRankings();
+  toast('Calendar unlinked');
+}
+
+document.getElementById('modal-cancel').onclick = () =>
+  document.getElementById('ics-modal').classList.remove('open');
+
+document.getElementById('ics-file-input').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file || !S.currentUser) return;
+  document.getElementById('ics-modal').classList.remove('open');
+  toast('Parsing calendar…');
+
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res  = await fetch(`/api/user/${enc(S.currentUser)}/upload-ics`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.ok) {
+      const u = await api(`/api/user/${enc(S.currentUser)}`);
+      Object.assign(S.allUsers[S.currentUser], {
+        busy_slots:     new Set(u.busy_slots || []),
+        calendar_linked: true,
+        calendar_type:   'ics',
+      });
+      renderCalSection(); renderUserList(); rebuildGrid(); updateRankings();
+      toast(`Linked! ${data.events_found} events · ${data.busy_slots} busy slots`);
+    } else {
+      toast('Error reading calendar file');
+    }
+  } catch {
+    toast('Upload failed');
+  }
+  e.target.value = '';
+});
+
+document.getElementById('toggle-others-btn').addEventListener('click', () => {
+  if (!S.currentUser) return;
+  S.showOthers = !S.showOthers;
+  const btn = document.getElementById('toggle-others-btn');
+  btn.textContent = S.showOthers ? 'Hide Others' : 'Show Others';
+  btn.classList.toggle('active-toggle', S.showOthers);
+  rebuildGrid();
+  updateRankings();
+});
+
+document.getElementById('clear-btn').onclick = async () => {
+  if (!S.currentUser || !confirm(`Clear all availability for ${S.currentUser}?`)) return;
+  await api(`/api/user/${enc(S.currentUser)}/clear`, { method: 'POST' });
+  S.allUsers[S.currentUser].slots = new Set();
+  rebuildGrid(); updateRankings(); toast('Cleared');
+};
+
+document.getElementById('login-btn').onclick = () =>
+  loginUser(document.getElementById('username-input').value);
+document.getElementById('username-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') loginUser(e.target.value);
+});
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+async function init() {
+  initSelects();
+
+  // Show local timezone in header
+  const tzEl = document.getElementById('tz-display');
+  if (tzEl) tzEl.textContent = fmtOffset(S.utcOffsetMins);
+
+  // Refresh UTC offset if user leaves and comes back (DST changes etc.)
+  window.addEventListener('focus', () => {
+    const newOffset = -new Date().getTimezoneOffset();
+    if (newOffset !== S.utcOffsetMins) {
+      S.utcOffsetMins = newOffset;
+      if (tzEl) tzEl.textContent = fmtOffset(S.utcOffsetMins);
+      rebuildGrid();
+    }
+  });
+
+  await loadAll();
+  renderUserList();
+  rebuildGrid();
+  updateRankings();
+  renderCalSection();
+}
+
+init();
+</script>
+
+</body>
+</html>
